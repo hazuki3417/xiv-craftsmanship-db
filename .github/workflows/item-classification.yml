@@ -1,0 +1,47 @@
+name: CI / DB Item Classification
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-classification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: example
+          POSTGRES_USER: example
+          POSTGRES_PASSWORD: example
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U example -d example"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: example
+      PGPASSWORD: example
+      PGDATABASE: example
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize PostgreSQL and verify classification
+        run: |
+          psql -v ON_ERROR_STOP=1 -f data/initialize/initialize.sql
+          psql -v ON_ERROR_STOP=1 -f data/initialize/schema.sql
+          psql -v ON_ERROR_STOP=1 -f tests/item-classification.sql
+      - name: Verify existing-database migration
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'ALTER TABLE public.items DROP CONSTRAINT items_classification_exclusive;'
+          psql -v ON_ERROR_STOP=1 -c 'ALTER TABLE public.items DROP COLUMN is_craftable, DROP COLUMN is_crystal;'
+          psql -v ON_ERROR_STOP=1 -f data/migrations/20261203_item_classification.sql
+          psql -v ON_ERROR_STOP=1 -c "SELECT id, is_craftable, is_crystal FROM public.items ORDER BY id;"
