@@ -11,7 +11,7 @@ permissions:
 jobs:
   postgres-classification:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -45,3 +45,14 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c 'ALTER TABLE public.items DROP COLUMN is_craftable, DROP COLUMN is_crystal;'
           psql -v ON_ERROR_STOP=1 -f data/migrations/20261203_item_classification.sql
           psql -v ON_ERROR_STOP=1 -c "SELECT id, is_craftable, is_crystal FROM public.items ORDER BY id;"
+      - name: Verify classification on complete checked-in dataset
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION example;'
+          psql -v ON_ERROR_STOP=1 -f data/initialize/initialize.sql
+          psql -v ON_ERROR_STOP=1 -f data/initialize/schema.sql
+          psql -v ON_ERROR_STOP=1 -f data/initialize/seeder/items.sql >/dev/null
+          psql -v ON_ERROR_STOP=1 -f data/initialize/seeder/recipes.sql >/dev/null
+          psql -v ON_ERROR_STOP=1 -f data/initialize/seeder/item_tree.sql >/dev/null
+          psql -v ON_ERROR_STOP=1 -f data/initialize/finalize.sql
+          psql -v ON_ERROR_STOP=1 -c 'SELECT is_craftable, is_crystal, count(*) FROM public.items GROUP BY 1, 2 ORDER BY 1, 2;'
+
