@@ -42,8 +42,8 @@ export const createRecipeData = async (args: CreateRecipeDataArgs) => {
       [recipe.id, item.id, recipe.level, recipe.pieces, option.job],
     );
 
--- During incremental imports, update classification for affected items.
-      -- The finalize.sql step recalculates all flags after a full data import.
+    // During incremental imports, update classification for affected items.
+    // The batch finalizer recalculates all flags after all recipes are written.
       await client.query(
         "UPDATE public.items SET is_craftable = true WHERE id = $1",
         [item.id],
