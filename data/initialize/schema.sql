@@ -129,7 +129,10 @@ COMMENT ON COLUMN public.areas.hierarchy_level IS 'エリアのレイヤー番�
 CREATE TABLE public.items (
     id text NOT NULL,
     name text NOT NULL,
-    level integer
+    level integer,
+    is_craftable boolean DEFAULT false NOT NULL,
+    is_crystal boolean DEFAULT false NOT NULL,
+    CONSTRAINT items_classification_exclusive CHECK (NOT (is_craftable AND is_crystal))
 );
 
 
@@ -331,8 +334,7 @@ ALTER TABLE ONLY public.recipes
 -- Name: recipes recipes_unique; Type: CONSTRAINT; Schema: public; Owner: example
 --
 
-ALTER TABLE ONLY public.recipes
-    ADD CONSTRAINT recipes_unique UNIQUE (item_id, job);
+-- Multiple recipes for the same item and job are valid; recipe_id is the identity.
 
 
 --
