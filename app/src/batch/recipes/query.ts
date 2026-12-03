@@ -42,6 +42,17 @@ export const createRecipeData = async (args: CreateRecipeDataArgs) => {
       [recipe.id, item.id, recipe.level, recipe.pieces, option.job],
     );
 
+-- During incremental imports, update classification for affected items.
+      -- The finalize.sql step recalculates all flags after a full data import.
+      await client.query(
+        "UPDATE public.items SET is_craftable = true WHERE id = $1",
+        [item.id],
+      );
+      await client.query(
+        `UPDATE public.items SET is_crystal = true WHERE id = ANY($1::text[])`,
+        [recipe.crystals.map((crystal) => crystal.id)],
+      );
+
     // NOTE: recipe_idに紐づくitem_treeを一旦削除してから再登録する（item_treeの主キーが自動生成のため）
     await client.query(`DELETE FROM public.item_tree WHERE recipe_id = $1`, [
       recipe.id,
