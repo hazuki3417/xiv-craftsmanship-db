@@ -29,3 +29,9 @@ docker compose exec xiv-craftsmanship-db pg_dump -U example -d example --schema-
 ```sh
 docker compose run --rm xiv-craftsmanship-db pg_dump -U example -d example -t {table-name} --data-only --column-inserts --inserts > {table-name}.sql
 ```
+
+## 分類属性と最終処理
+
+items.is_craftable / is_crystal は全データから導出する NOT NULL boolean。個別の投入処理では確定せず、全 items / recipes / item_tree を投入後に data/initialize/finalize.sql を実行する。既存ダンプの列指定 INSERT は新規属性の DEFAULT false を使用できる。最終処理はトランザクション内で属性を再算出し、分類の矛盾と親アイテム不整合を検証して crafts を更新する。再実行時には消失した関係も false へ戻る。データ更新時は全投入完了後に同じ最終処理を実行すること。
+
+CI は実際の既存 seed での DB 初期化・分類検証と、小規模 fixture による再計算・不整合拒否を確認する。既存 ID や null レベルはこの変更で書き換えない。デプロイ設定は対象外。

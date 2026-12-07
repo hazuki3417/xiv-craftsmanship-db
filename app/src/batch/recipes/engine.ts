@@ -1,4 +1,4 @@
-import { postgresql, stderr, stdout, wait } from "../../utils/index.js";
+import { postgresql, stderr, stdout } from "../../utils/index.js";
 import { type Recipe } from "../../types/index.js";
 import { createRecipeData } from "./query.js";
 import fs from "fs";
@@ -15,6 +15,7 @@ export const engine = async (args: EngineArgs) => {
   const { path, option } = args;
   const client = await postgresql.connect();
   try {
+    await client.query("BEGIN");
     const stream = fs.createReadStream(path, "utf8");
     const rl = readline.createInterface({
       input: stream,
@@ -33,6 +34,7 @@ export const engine = async (args: EngineArgs) => {
       await createRecipeData({ client, recipe, option });
       stdout(`success: ${JSON.stringify(recipe)}\n`);
     }
+    await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK"); // エラーが発生した場合はロールバック
     throw error;

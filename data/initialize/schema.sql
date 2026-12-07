@@ -129,7 +129,9 @@ COMMENT ON COLUMN public.areas.hierarchy_level IS 'エリアのレイヤー番�
 CREATE TABLE public.items (
     id text NOT NULL,
     name text NOT NULL,
-    level integer
+    level integer,
+    is_craftable boolean DEFAULT false NOT NULL,
+    is_crystal boolean DEFAULT false NOT NULL
 );
 
 
@@ -394,3 +396,7 @@ ALTER TABLE ONLY public.recipes
 -- PostgreSQL database dump complete
 --
 
+
+-- Indexes for classification and recipe expansion.
+CREATE INDEX item_tree_recipe_id_idx ON public.item_tree (recipe_id);
+CREATE INDEX item_tree_child_type_idx ON public.item_tree (child_item_id, type);
