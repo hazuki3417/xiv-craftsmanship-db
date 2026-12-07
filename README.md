@@ -50,4 +50,6 @@ CI は実際の既存 seed での DB 初期化・分類検証と、小規模 fix
 
 ## GHCR イメージ公開
 
-DB・Scraping は main の push または develop/main からの手動実行で、Database Validation 成功後に GHCR へ公開する。公開対象コミットの SHA タグと develop（最後に公開した開発用イメージ）/latest（main）を用意する。PR はビルド検証のみで push しない。再実行で SHA タグが更新される可能性があるため、結合テストは digest 固定を推奨する。パッケージの可視性・参照権限は GHCR 側で管理する。ECR と本番環境の移行は別工程。
+DB イメージは main の push または develop/main からの手動実行で、Database Validation 成功後に GHCR へ公開する。公開対象コミットの SHA タグと develop（最後に公開した開発用イメージ）/latest（main）を用意する。PR はビルド検証のみで push しない。再実行で SHA タグが更新される可能性があるため、結合テストは digest 固定を推奨する。パッケージの可視性・参照権限は GHCR 側で管理する。ECR と本番環境の移行は別工程。
+
+Scraping はデータセット構築用の独立したツールであり、アプリケーションの実行環境・3層結合テストには含めない。既存のデータ生成 Actions が参照する scraping イメージ（latest / SHA）は独立した `publish-scraping-tool.yml` で公開する。main の対象ファイル変更時または main での手動実行に限定する。データ収集・取込・ダンプ処理自体は変更しない。
