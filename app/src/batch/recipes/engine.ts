@@ -34,6 +34,7 @@ export const engine = async (args: EngineArgs) => {
       await createRecipeData({ client, recipe, option });
       stdout(`success: ${JSON.stringify(recipe)}\n`);
     }
+    await client.query("SELECT public.finalize_catalog()");
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK"); // エラーが発生した場合はロールバック

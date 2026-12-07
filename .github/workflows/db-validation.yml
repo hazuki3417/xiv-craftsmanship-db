@@ -14,6 +14,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "25.2.1"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Compile import batches
+        run: npm ci --prefix app && npm run build --prefix app
       - name: Build DB image
         run: docker build -t craftsmanship-db-test -f docker/develop/xiv-craftsmanship-db/Dockerfile .
       - name: Start database with repository seed data
@@ -41,7 +48,9 @@ jobs:
           db=craftsmanship-db-test
           sql() { docker exec -i "$db" psql -v ON_ERROR_STOP=1 -U example -d example "$@"; }
           sql -c "INSERT INTO items(id,name) VALUES ('testitem001','__CI item'), ('testitem002','__CI material'); INSERT INTO recipes(id,item_id,job,level,pieces) VALUES ('testrecipe1','testitem001','木工師',1,1); INSERT INTO item_tree(recipe_id,parent_item_id,child_item_id,quantity,type) VALUES ('testrecipe1','testitem001','testitem002',1,'crystal');"
+          sql -c "INSERT INTO recipes(id,item_id,job,level,pieces) VALUES ('testrecipe3','testitem001','木工師',2,2);"
           sql < data/initialize/finalize.sql
+          sql -Atc "SELECT count(*) FROM crafts WHERE item_id='testitem001'" | grep -qx 2
           sql -Atc "SELECT is_craftable AND NOT is_crystal FROM items WHERE id='testitem001'" | grep -qx t
           sql -Atc "SELECT is_crystal AND NOT is_craftable FROM items WHERE id='testitem002'" | grep -qx t
           sql -c "INSERT INTO recipes(id,item_id,job,level,pieces) VALUES ('testrecipe2','testitem002','木工師',1,1);"
@@ -50,7 +59,7 @@ jobs:
             exit 1
           fi
           sql -Atc "SELECT is_crystal AND NOT is_craftable FROM items WHERE id='testitem002'" | grep -qx t
-          sql -c "DELETE FROM item_tree WHERE recipe_id='testrecipe1'; DELETE FROM recipes WHERE id IN ('testrecipe1','testrecipe2');"
+          sql -c "DELETE FROM item_tree WHERE recipe_id='testrecipe1'; DELETE FROM recipes WHERE id IN ('testrecipe1','testrecipe2','testrecipe3');"
           sql < data/initialize/finalize.sql
           sql -Atc "SELECT count(*) FROM items WHERE id IN ('testitem001','testitem002') AND NOT is_craftable AND NOT is_crystal" | grep -qx 2
       - name: Database logs
