@@ -9,7 +9,7 @@ on:
       - 'app/**'
       - 'data/**'
   push:
-    branches: [develop, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
