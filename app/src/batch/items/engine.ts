@@ -22,7 +22,7 @@ export const engine = async (args: EngineArgs) => {
 
     for await (const line of rl) {
       if (!line.trim()) continue;
-      let item = JSON.parse(line) as Item; // ← 1 行 = 1 JSON
+      let item: Item;
       try {
         item = JSON.parse(line) as Item;
       } catch (error) {
@@ -32,6 +32,7 @@ export const engine = async (args: EngineArgs) => {
       await createItemData({ client, item });
       stdout(`success: ${JSON.stringify(item)}\n`);
     }
+    await client.query("SELECT public.finalize_catalog()");
     await client.query("COMMIT"); // トランザクションをコミット
   } catch (error) {
     await client.query("ROLLBACK"); // エラーが発生した場合はロールバック

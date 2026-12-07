@@ -131,7 +131,8 @@ CREATE TABLE public.items (
     name text NOT NULL,
     level integer,
     is_craftable boolean DEFAULT false NOT NULL,
-    is_crystal boolean DEFAULT false NOT NULL
+    is_crystal boolean DEFAULT false NOT NULL,
+    CONSTRAINT items_classification_exclusive CHECK (NOT (is_craftable AND is_crystal))
 );
 
 
@@ -333,8 +334,8 @@ ALTER TABLE ONLY public.recipes
 -- Name: recipes recipes_unique; Type: CONSTRAINT; Schema: public; Owner: example
 --
 
-ALTER TABLE ONLY public.recipes
-    ADD CONSTRAINT recipes_unique UNIQUE (item_id, job);
+-- recipe_id is the identity; the same item and job may have multiple recipes.
+CREATE INDEX recipes_item_id_idx ON public.recipes (item_id);
 
 
 --
@@ -400,3 +401,39 @@ ALTER TABLE ONLY public.recipes
 -- Indexes for classification and recipe expansion.
 CREATE INDEX item_tree_recipe_id_idx ON public.item_tree (recipe_id);
 CREATE INDEX item_tree_child_type_idx ON public.item_tree (child_item_id, type);
+
+-- Shared finalizer; caller owns the transaction.
+CREATE FUNCTION public.finalize_catalog() RETURNS void
+    LANGUAGE plpgsql
+    SET search_path = public, pg_catalog
+    AS $finalize$
+BEGIN
+UPDATE public.items AS i
+SET is_craftable = EXISTS (SELECT 1 FROM public.recipes r WHERE r.item_id = i.id),
+    is_crystal = EXISTS (
+        SELECT 1 FROM public.item_tree t WHERE t.child_item_id = i.id AND t.type = 'crystal'
+    )
+WHERE (i.is_craftable, i.is_crystal) IS DISTINCT FROM (
+    EXISTS (SELECT 1 FROM public.recipes r WHERE r.item_id = i.id),
+    EXISTS (SELECT 1 FROM public.item_tree t WHERE t.child_item_id = i.id AND t.type = 'crystal')
+);
+
+    IF EXISTS (SELECT 1 FROM public.items WHERE is_craftable AND is_crystal) THEN
+        RAISE EXCEPTION 'Item cannot be both craftable and crystal';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.item_tree t JOIN public.items i ON i.id = t.child_item_id
+        WHERE t.type NOT IN ('material', 'crystal')
+           OR (t.type = 'crystal') IS DISTINCT FROM i.is_crystal
+    ) THEN
+        RAISE EXCEPTION 'Material usage conflicts with item classification';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.item_tree t JOIN public.recipes r ON r.id = t.recipe_id
+        WHERE t.parent_item_id <> r.item_id
+    ) THEN
+        RAISE EXCEPTION 'Material parent does not match recipe output';
+    END IF;
+REFRESH MATERIALIZED VIEW public.crafts;
+END;
+$finalize$;
