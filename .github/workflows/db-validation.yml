@@ -9,7 +9,7 @@ on:
       - "app/package-lock.json"
       - "app/tsconfig.json"
       - "data/**"
-      - "docker/develop/xiv-craftsmanship-db/**"
+      - "docker/xiv-craftsmanship-db/**"
       - ".dockerignore"
       - "tests/**"
       - ".github/workflows/db-validation.yml"
@@ -35,7 +35,7 @@ jobs:
       - name: Compile import batches
         run: npm ci --prefix app && npm run build --prefix app
       - name: Build DB image
-        run: docker build -t craftsmanship-db-test -f docker/develop/xiv-craftsmanship-db/Dockerfile .
+        run: docker build -t craftsmanship-db-test -f docker/xiv-craftsmanship-db/Dockerfile .
       - name: Start database with repository seed data
         run: docker run -d --name craftsmanship-db-test -e POSTGRES_USER=example -e POSTGRES_PASSWORD=example -e POSTGRES_DB=example craftsmanship-db-test
       - name: Wait for initialization and verify classification

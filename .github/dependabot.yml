@@ -14,7 +14,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker
-    directory: /docker/develop/xiv-craftsmanship-db
+    directory: /docker/xiv-craftsmanship-db
     schedule:
       interval: weekly
       day: monday
@@ -27,7 +27,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker
-    directory: /docker/develop/xiv-craftsmanship-scraping
+    directory: /docker/xiv-craftsmanship-scraping
     schedule:
       interval: weekly
       day: monday
