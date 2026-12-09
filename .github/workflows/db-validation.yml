@@ -1,20 +1,6 @@
 name: CI / Database Validation
 
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - "app/src/**"
-      - "app/package.json"
-      - "app/package-lock.json"
-      - "app/tsconfig.json"
-      - "data/**"
-      - "docker/xiv-craftsmanship-db/**"
-      - ".dockerignore"
-      - "tests/**"
-      - ".github/workflows/db-validation.yml"
-      - "!**/*.md"
-      - "!**/*.mdx"
   workflow_dispatch:
   workflow_call:
 
