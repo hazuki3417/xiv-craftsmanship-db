@@ -2,8 +2,21 @@ name: CI / Database Validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [develop, main]
+    paths:
+      - "app/src/**"
+      - "app/package.json"
+      - "app/package-lock.json"
+      - "app/tsconfig.json"
+      - "data/**"
+      - "docker/xiv-craftsmanship-db/**"
+      - ".dockerignore"
+      - "tests/**"
+      - ".github/workflows/db-validation.yml"
+      - "!**/*.md"
+      - "!**/*.mdx"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "25.2.1"
           cache: npm
@@ -22,7 +35,7 @@ jobs:
       - name: Compile import batches
         run: npm ci --prefix app && npm run build --prefix app
       - name: Build DB image
-        run: docker build -t craftsmanship-db-test -f docker/develop/xiv-craftsmanship-db/Dockerfile .
+        run: docker build -t craftsmanship-db-test -f docker/xiv-craftsmanship-db/Dockerfile .
       - name: Start database with repository seed data
         run: docker run -d --name craftsmanship-db-test -e POSTGRES_USER=example -e POSTGRES_PASSWORD=example -e POSTGRES_DB=example craftsmanship-db-test
       - name: Wait for initialization and verify classification
