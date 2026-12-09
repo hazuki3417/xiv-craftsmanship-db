@@ -46,11 +46,11 @@ CI は実際の既存 seed での DB 初期化・分類検証と、小規模 fix
 - `main` はリリース用。通常のリリースは `develop` → `main` の PR とし、直接の開発コミットは行わない。
 - 適用される CI の成功と明示的な承認を確認してからマージする。
 - マージ済みの作業ブランチは原則削除する。
-- 既存の ECR 公開は `main` に限定する。データ生成・イメージ公開の詳細は各ワークフローに従う。
+- コンテナイメージの公開先は GHCR に統一する。データ生成・イメージ公開の詳細は各ワークフローに従う。
 
 ## GHCR イメージ公開
 
-DB イメージは main の push または develop/main からの手動実行で、Database Validation 成功後に GHCR へ公開する。公開対象コミットの SHA タグと develop（最後に公開した開発用イメージ）/latest（main）を用意する。PR はビルド検証のみで push しない。再実行で SHA タグが更新される可能性がある。3層結合テストではタグを直接指定する（既定 develop、必要時は SHA タグ等）。digest の事前解決は行わず、実際に起動した Image ID / RepoDigests を Smoke Test で記録する。パッケージの可視性・参照権限は GHCR 側で管理する。ECR と本番環境の移行は別工程。
+DB イメージは main の push または develop/main からの手動実行で、Database Validation 成功後に GHCR へ公開する。公開対象コミットの SHA タグと develop（最後に公開した開発用イメージ）/latest（main）を用意する。PR はビルド検証のみで push しない。再実行で SHA タグが更新される可能性がある。3層結合テストではタグを直接指定する（既定 develop、必要時は SHA タグ等）。digest の事前解決は行わず、実際に起動した Image ID / RepoDigests を Smoke Test で記録する。パッケージの可視性・参照権限は GHCR 側で管理する。GHCR への公開と本番環境へのデプロイは別工程。
 
 Scraping はデータセット構築用の独立したツールであり、アプリケーションの実行環境・3層結合テストには含めない。既存のデータ生成 Actions が参照する scraping イメージ（latest / SHA）は独立した `publish-scraping-tool.yml` で公開する。main の対象ファイル変更時または main での手動実行に限定する。データ収集・取込・ダンプは独立したデータ生成ワークフローで行う。
 
@@ -64,7 +64,6 @@ Scraping はデータセット構築用の独立したツールであり、ア�
 | GHCR Images | 対象差分のPRでビルドのみ、mainへのpushまたはdevelop/mainの手動公開 |
 | Build items db / Build recipes db | 手動データ生成・取込・ダンプ |
 | Publish scraping tool to GHCR | mainの対象差分push、mainの手動公開 |
-| Build and Deploy to ECR | mainの対象差分push、mainの手動公開（既存設定） |
 
 本番DBの運用・更新手順は今後のデプロイ工程で確認する。
 
