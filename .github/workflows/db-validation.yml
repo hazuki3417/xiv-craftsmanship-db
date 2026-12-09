@@ -34,8 +34,14 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - name: Compile import batches
         run: npm ci --prefix app && npm run build --prefix app
+      - name: Resolve PostgreSQL base image
+        run: |
+          docker pull postgres:16-alpine
+          docker image inspect postgres:16-alpine --format '{{json .RepoDigests}}'
       - name: Build DB image
-        run: docker build -t craftsmanship-db-test -f docker/xiv-craftsmanship-db/Dockerfile .
+        run: |
+          docker build -t craftsmanship-db-test -f docker/xiv-craftsmanship-db/Dockerfile .
+          docker image inspect craftsmanship-db-test --format 'Image size (bytes): {{.Size}}'
       - name: Start database with repository seed data
         run: docker run -d --name craftsmanship-db-test -e POSTGRES_USER=example -e POSTGRES_PASSWORD=example -e POSTGRES_DB=example craftsmanship-db-test
       - name: Wait for initialization and verify classification
@@ -52,6 +58,12 @@ jobs:
             sleep 2
           done
           docker exec craftsmanship-db-test pg_isready -h 127.0.0.1 -U example -d example
+          docker exec craftsmanship-db-test sh -c 'test -f "$PGDATA/.seed-complete"'
+          for attempt in $(seq 1 30); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' craftsmanship-db-test)" = healthy ]; then break; fi
+            sleep 2
+          done
+          test "$(docker inspect -f '{{.State.Health.Status}}' craftsmanship-db-test)" = healthy
           docker exec -i craftsmanship-db-test psql -v ON_ERROR_STOP=1 -U example -d example < tests/classification.sql
           docker exec -i craftsmanship-db-test psql -v ON_ERROR_STOP=1 -U example -d example < data/initialize/finalize.sql
           docker exec -i craftsmanship-db-test psql -v ON_ERROR_STOP=1 -U example -d example < tests/classification.sql
@@ -75,9 +87,42 @@ jobs:
           sql -c "DELETE FROM item_tree WHERE recipe_id='testrecipe1'; DELETE FROM recipes WHERE id IN ('testrecipe1','testrecipe2','testrecipe3');"
           sql < data/initialize/finalize.sql
           sql -Atc "SELECT count(*) FROM items WHERE id IN ('testitem001','testitem002') AND NOT is_craftable AND NOT is_crystal" | grep -qx 2
+      - name: Verify failed seed is not ready after restart
+        run: |
+          set -euo pipefail
+          bad="$RUNNER_TEMP/failing-seed.sql"
+          printf '%s\n' 'SELECT 1 / 0;' > "$bad"
+          chmod 644 "$bad"
+          db=craftsmanship-db-failed-seed
+          docker run -d --name "$db" \
+            -e POSTGRES_USER=example -e POSTGRES_PASSWORD=example -e POSTGRES_DB=example \
+            --mount "type=bind,src=$bad,dst=/docker-entrypoint-initdb.d/initialize/finalize.sql,readonly" \
+            craftsmanship-db-test
+          for attempt in $(seq 1 180); do
+            if [ "$(docker inspect -f '{{.State.Running}}' "$db")" = false ]; then break; fi
+            sleep 2
+          done
+          test "$(docker inspect -f '{{.State.Running}}' "$db")" = false
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$db")" != 0
+          docker start "$db"
+          for attempt in $(seq 1 60); do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U example -d example; then break; fi
+            sleep 2
+          done
+          docker exec "$db" pg_isready -h 127.0.0.1 -U example -d example
+          docker exec "$db" sh -c 'test ! -e "$PGDATA/.seed-complete"'
+          health_cmd=$(docker inspect -f '{{index .Config.Healthcheck.Test 1}}' "$db")
+          if docker exec "$db" sh -c "$health_cmd"; then
+            echo "Incomplete seed unexpectedly passed health check" >&2
+            exit 1
+          fi
       - name: Database logs
         if: always()
-        run: docker logs craftsmanship-db-test
+        run: |
+          docker logs craftsmanship-db-test || true
+          docker logs craftsmanship-db-failed-seed || true
       - name: Cleanup
         if: always()
-        run: docker rm -f craftsmanship-db-test
+        run: |
+          docker rm -f -v craftsmanship-db-test || true
+          docker rm -f -v craftsmanship-db-failed-seed || true

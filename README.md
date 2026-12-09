@@ -48,6 +48,12 @@ CI は実際の既存 seed での DB 初期化・分類検証と、小規模 fix
 - マージ済みの作業ブランチは原則削除する。
 - コンテナイメージの公開先は GHCR に統一する。データ生成・イメージ公開の詳細は各ワークフローに従う。
 
+## Dockerイメージの構築
+
+DBとScrapingは責務別のDockerfileを利用し、環境別の構築方式は持たない。各Dockerfile専用のDockerfile.dockerignoreで、DBにはdata/、Scrapingにはappのビルドに必要なソースと依存関係定義だけを渡す。PostgreSQLは16系Alpineを維持し、マイナー更新の検証を行う。ベースイメージDigestの固定はCIで実在Digestを確認した上で対応する。
+
+DBのinit.shは全SQL成功後にPGDATA/.seed-completeを作成する。Health Checkは完了マーカーとTCP readinessの両方を確認する。初期化に失敗したデータ領域は再起動してもhealthyにならない。旧イメージで初期化済みのデータ領域にはマーカーがないため、新イメージへの更新時は新規データ領域でseedを再投入する。既存のIaC側の完了マーカー処理との互換性は維持する。
+
 ## GHCR イメージ公開
 
 DB イメージは main の push または develop/main からの手動実行で、Database Validation 成功後に GHCR へ公開する。公開対象コミットの SHA タグと develop（最後に公開した開発用イメージ）/latest（main）を用意する。PR はビルド検証のみで push しない。再実行で SHA タグが更新される可能性がある。3層結合テストではタグを直接指定する（既定 develop、必要時は SHA タグ等）。digest の事前解決は行わず、実際に起動した Image ID / RepoDigests を Smoke Test で記録する。パッケージの可視性・参照権限は GHCR 側で管理する。GHCR への公開と本番環境へのデプロイは別工程。
@@ -63,7 +69,7 @@ Scraping はデータセット構築用の独立したツールであり、ア�
 | Database Validation | develop/main向けPR、手動、GHCR公開前のseed・分類検証 |
 | GHCR Images | 対象差分のPRでビルドのみ、mainへのpushまたはdevelop/mainの手動公開 |
 | Build items db / Build recipes db | 手動データ生成・取込・ダンプ |
-| Publish scraping tool to GHCR | mainの対象差分push、mainの手動公開 |
+| Publish scraping tool to GHCR | 対象差分のPRでビルドのみ、mainの対象差分push、mainの手動公開 |
 
 本番DBの運用・更新手順は今後のデプロイ工程で確認する。
 
