@@ -1,4 +1,4 @@
-FROM node:25.2.1-slim AS builder
+FROM node:26.14.0-slim AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN npm run build:ci
 
 # NOTE: docker imageのバージョンを固定
 #       バージョンが変わるとブラウザのバージョンも代わりexecutablePathもかわるので注意
-FROM ghcr.io/puppeteer/puppeteer:24.33.0
+FROM ghcr.io/puppeteer/puppeteer:26.0.0
 
 WORKDIR /app
 
