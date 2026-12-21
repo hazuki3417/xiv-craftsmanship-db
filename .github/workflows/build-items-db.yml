@@ -12,7 +12,22 @@ env:
   PATCH: "7.1"
 
 jobs:
+  validate-ref:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require a working branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != branch || "$GITHUB_REF_NAME" == develop || "$GITHUB_REF_NAME" == main ]]; then
+            echo '::error::Create a working branch from develop, run data generation there, and open a PR to develop.'
+            exit 1
+          fi
+
   scraping:
+    needs: validate-ref
     name: scraping (${{ matrix.name }})
     runs-on: ubuntu-latest
 

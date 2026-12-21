@@ -7,12 +7,22 @@ on:
     paths:
       - 'docker/xiv-craftsmanship-scraping/**'
       - 'app/src/**'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/tsconfig.json'
+      - '.dockerignore'
+      - '.github/workflows/publish-scraping-tool.yml'
 
 permissions:
   contents: read
 
 jobs:
+  validation:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/scraping-validation.yml
+
   publish:
+    needs: validation
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
