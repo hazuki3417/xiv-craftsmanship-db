@@ -8,7 +8,19 @@ updates:
       time: "10:00"
       timezone: Asia/Tokyo
     groups:
-      npm-dependencies:
+      npm-compatible:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "puppeteer-core"
+        update-types:
+          - "patch"
+          - "minor"
+
+      # Keep the catch-all group last: major and browser-dependent updates.
+      npm-review:
+        applies-to: version-updates
         patterns:
           - "*"
     open-pull-requests-limit: 5
@@ -20,6 +32,7 @@ updates:
       day: monday
       time: "10:30"
       timezone: Asia/Tokyo
+    # Image tags and browser compatibility require manual review.
     groups:
       docker-images:
         patterns:
@@ -33,6 +46,7 @@ updates:
       day: monday
       time: "11:00"
       timezone: Asia/Tokyo
+    # Image tags and browser compatibility require manual review.
     groups:
       docker-images:
         patterns:
@@ -47,7 +61,19 @@ updates:
       time: "09:30"
       timezone: Asia/Tokyo
     groups:
-      github-actions:
+      github-actions-compatible:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "dependabot/fetch-metadata"
+        update-types:
+          - "patch"
+          - "minor"
+
+      # Keep the catch-all group last: major and excluded dependencies.
+      github-actions-review:
+        applies-to: version-updates
         patterns:
           - "*"
     open-pull-requests-limit: 5

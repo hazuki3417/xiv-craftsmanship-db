@@ -44,15 +44,15 @@ CI は実際の既存 seed での DB 初期化・分類検証と、小規模 fix
 
 - `develop` はデフォルト・開発基準ブランチ。作業ブランチは原則ここから作成し、通常の PR も `develop` に向ける。
 - `main` はリリース用。通常のリリースは `develop` → `main` の PR とし、直接の開発コミットは行わない。
-- 適用される CI の成功と明示的な承認を確認してからマージする。
+- 通常のPRは適用されるCIの成功を確認し、手動でマージする。DependabotのPRは後述の条件を満たす場合に限り自動マージする。
 - マージ済みの作業ブランチは原則削除する。
 - コンテナイメージの公開先は GHCR に統一する。データ生成・イメージ公開の詳細は各ワークフローに従う。
 
 ## GHCR イメージ公開
 
-DB イメージは main の push または develop/main からの手動実行で、Database Validation 成功後に GHCR へ公開する。公開対象コミットの SHA タグと develop（最後に公開した開発用イメージ）/latest（main）を用意する。PR はビルド検証のみで push しない。再実行で SHA タグが更新される可能性がある。3層結合テストではタグを直接指定する（既定 develop、必要時は SHA タグ等）。digest の事前解決は行わず、実際に起動した Image ID / RepoDigests を Smoke Test で記録する。パッケージの可視性・参照権限は GHCR 側で管理する。GHCR への公開と本番環境へのデプロイは別工程。
+DB イメージは develop での GHCR Images の手動実行、または main に対する正式 Release で、Quality Gate の成功後に公開する。PRではビルドと検証のみを実行し、イメージは公開しない。公開するSHAタグ、developタグ、バージョンタグ、latestタグの扱いは [リリース手順](docs/release.md) を参照する。3層結合テストでは公開済みのタグを直接指定する。GHCRへの公開と本番環境へのデプロイは別工程。
 
-Scraping はデータセット構築用の独立したツールであり、アプリケーションの実行環境・3層結合テストには含めない。既存のデータ生成 Actions が参照する scraping イメージ（latest / SHA）は独立した `publish-scraping-tool.yml` で公開する。main の対象ファイル変更時または main での手動実行に限定する。データ収集・取込・ダンプは独立したデータ生成ワークフローで行う。
+Scraping はデータセット構築用の独立したツールであり、アプリケーションの実行環境・3層結合テストには含めない。既存のデータ生成 Actions が参照する scraping イメージ（latest / SHA）は独立した `publish-scraping-tool.yml` で公開する。mainのソース、依存関係、Dockerfile、ビルド設定または公開ワークフローの変更時と、mainでの手動実行時に、Scraping Validationが成功した場合だけ公開する。データ収集・取込・ダンプは独立したデータ生成ワークフローで行う。
 
 ## 3層結合テストとCI
 
@@ -60,13 +60,48 @@ Scraping はデータセット構築用の独立したツールであり、ア�
 
 | ワークフロー | 実行条件・責務 |
 | --- | --- |
-| Database Validation | develop/main向けPR、手動、GHCR公開前のseed・分類検証 |
-| GHCR Images | 対象差分のPRでビルドのみ、mainへのpushまたはdevelop/mainの手動公開 |
+| Quality Gate | develop/main向けの全PR、手動、イメージ公開・リリース前に検証を集約 |
+| Database Validation | 取込バッチのコンパイル、DBイメージのビルド、seed初期化・分類検証 |
+| Scraping Validation | scrapingイメージのビルド、エントリポイント・実行時依存の確認（外部サイトへのアクセスなし） |
+| Release Workflow Validation | Actionsの構文、リリーススクリプト、CI判定の回帰テスト |
+| CodeQL | develop/main向けPR、push、定期実行 |
+| Dependabot Auto-merge Policy | develop向けの全PRで自動マージ条件を判定 |
+| GHCR Images | developでの手動公開 |
 | Build items db / Build recipes db | 手動データ生成・取込・ダンプ |
-| Publish scraping tool to GHCR | mainの対象差分push、mainの手動公開 |
-
-本番DBの運用・更新手順は今後のデプロイ工程で確認する。
+| Publish scraping tool to GHCR | mainの対象差分push、mainでの手動公開 |
 
 ## PRのCI発火条件
 
-各検証CIは自身のワークフローと検証に関連するソース・データ・設定の差分があるPRでのみ実行します。Markdownのみの変更は対象外です。手動実行・GHCR公開前の再利用CIは変更パスにかかわらず実行できます。公開条件は変更しません。
+`Quality Gate` はdevelop/main向けの全PRで実行される。差分に応じて各検証が実行され、最後の `Quality Gate Result` が必要なジョブの成功と不要なジョブのスキップを確認する。変更パスが判定できない場合、CI/CDの設定を変更した場合、手動実行とリリース前の呼び出しでは全検証が実行される。READMEなどのドキュメントだけのPRではDBとscrapingのビルドは実行されない。
+
+パスの設定は `.github/config/path-filters.json`、検証スクリプトは `scripts/ci/` に置く。PRからデータ生成やイメージ公開は実行されない。
+
+## Dependabotの自動マージ
+
+develop向けの同一リポジトリ内のDependabot PRだけを対象とする。次の更新を自動マージの候補とする。
+
+- npm（`/app`）: 安定版の直接依存のpatch/minor。変更ファイルは `app/package.json` と `app/package-lock.json` のみ。ブラウザとの組み合わせを確認する必要がある `puppeteer-core` は対象外。
+- GitHub Actions: 安定版の直接依存のpatch/minor。変更は既存のActionの40桁SHA参照の更新のみ。`dependabot/fetch-metadata` と自動マージワークフロー自身の変更は対象外。
+- Docker: PostgreSQLのバージョンやAlpineの組み合わせ、scrapingのブラウザと実行パスを確認する必要があり、ベースイメージもdigest固定されていないため手動レビュー対象。
+
+major、0.x、プレリリース、ダウングレード、間接依存を含む更新、不明なメタデータ、ドラフト、管理者による追加変更は自動マージしない。グループ内の全更新が条件を満たす必要がある。マージ方法はmerge commitを使用する。mainへの自動マージやイメージ公開は実行されない。
+
+### 初回のGitHub設定
+
+初回導入時は設定変更のPRを検証してdevelopにマージした後、以下を設定する。設定されていない状態では自動マージは開始されない。
+
+1. Settings > General > Pull Requests で **Allow auto-merge** を有効にする。
+2. Settings > Rules > Rulesets の `default` で Require a pull request before merging（承認数0、merge commit可）と Require status checks to pass を有効にし、Require branches to be up to date before merging を有効にする。GitHub Actionsをチェックのソースに指定し、以下の3チェックを必須にする。
+   - `Quality Gate Result`
+   - `Analyze JavaScript/TypeScript`
+   - `Dependabot Auto-merge Policy`
+3. Settings > Secrets and variables > Actions > Variables で repository variable `DEPENDABOT_AUTO_MERGE_ENABLED` を `true` にする。既存のPRはDependabotの再作成・更新等で判定を再実行する。
+
+自動マージワークフローはdevelopの必須チェックが揃っていることを確認してからGitHubのnative auto-mergeを設定する。変数を設定しなければ新しい自動マージは要求されない。運用を停止する場合、既に自動マージが有効になったPRの設定も解除する。
+
+ローカルでのポリシーとQuality Gateのテスト:
+
+```sh
+bash scripts/ci/test-dependabot-policy.sh
+bash scripts/ci/test-path-filters.sh
+```
