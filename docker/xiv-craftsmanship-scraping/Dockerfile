@@ -13,7 +13,7 @@ RUN npm run build:ci
 
 # NOTE: docker imageのバージョンを固定
 #       バージョンが変わるとブラウザのバージョンも代わりexecutablePathもかわるので注意
-FROM ghcr.io/puppeteer/puppeteer:26.1.0
+FROM ghcr.io/puppeteer/puppeteer:26.3.0
 
 WORKDIR /app
 
