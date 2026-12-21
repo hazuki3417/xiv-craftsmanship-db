@@ -67,8 +67,16 @@ Scraping はデータセット構築用の独立したツールであり、ア�
 | CodeQL | develop/main向けPR、push、定期実行 |
 | Dependabot Auto-merge Policy | develop向けの全PRで自動マージ条件を判定 |
 | GHCR Images | developでの手動公開 |
-| Build items db / Build recipes db | 手動データ生成・取込・ダンプ |
+| Build items db / Build recipes db | 作業ブランチでの手動データ生成・取込・ダンプ |
 | Publish scraping tool to GHCR | mainの対象差分push、mainでの手動公開 |
+
+### データ生成時のブランチ
+
+developのPR必須ルールを有効にするため、データ生成ワークフローからdevelop/mainへの直接pushは禁止する。
+
+1. developからデータ更新用の作業ブランチを作成する。
+2. Actionsで `Build items db` と必要に応じて `Build recipes db` をその作業ブランチに対して手動実行する。同じブランチに書き込むため順番に実行する。
+3. ダンプのコミットが作業ブランチにpushされた後、develop向けのPRを作成する。Quality GateとCodeQLの成功を確認し、手動でマージする。
 
 ## PRのCI発火条件
 
