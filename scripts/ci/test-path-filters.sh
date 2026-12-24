@@ -57,6 +57,7 @@ check .github/dependabot.yml "$all_checks"
 check scripts/ci/dependabot-policy.jq "$all_checks"
 check compose.tasks.yaml "$all_checks"
 check compose.yaml '.["db-validation"] and (.["scraping-validation"]|not) and (.["release-workflow-validation"]|not)'
+check compose.override.yaml '.["db-validation"] and (.["scraping-validation"]|not) and (.["release-workflow-validation"]|not)'
 check README.md "$no_checks"
 check docs/release.md "$no_checks"
 check mystery.txt '(.unknown == ["mystery.txt"]) and (del(.unknown) | all(. == true))'

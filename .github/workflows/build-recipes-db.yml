@@ -87,7 +87,7 @@ jobs:
 
       - name: Run scraping script
         run: |
-          docker compose -f compose.tasks.yaml run --rm scraping /app/dist/scraping/recipes/main.js ${{ matrix.job }} ${{ env.PATCH }} > ${{ matrix.output }}
+          docker compose -f compose.tasks.yaml --profile scraping run --rm scraping /app/dist/scraping/recipes/main.js ${{ matrix.job }} ${{ env.PATCH }} > ${{ matrix.output }}
 
 
       - name: Upload scraping artifact
@@ -132,7 +132,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Start Postgres and wait for initialization
-        run: docker compose -f compose.tasks.yaml up -d --wait --wait-timeout 720 xiv-craftsmanship-db
+        run: docker compose -f compose.tasks.yaml --profile database up -d --wait --wait-timeout 720 xiv-craftsmanship-db
 
       - name: Pull scraping image
         run: |
@@ -153,7 +153,7 @@ jobs:
 
             echo "execute $filename (job=$job)"
 
-            docker compose -f compose.tasks.yaml run --rm scraping \
+            docker compose -f compose.tasks.yaml --profile scraping run --rm scraping \
               /app/dist/batch/recipes/main.js \
               "/app/datastore/recipes/$filename" \
               "$job"

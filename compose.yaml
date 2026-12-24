@@ -1,12 +1,9 @@
-# Local development: build and run the database from the current checkout.
-name: xiv-craftsmanship-db-local
+# Base configuration: run the published DB image.
+name: xiv-craftsmanship-db
 services:
   xiv-craftsmanship-db:
-    image: xiv-craftsmanship-db:local
-    pull_policy: never
-    build:
-      context: .
-      dockerfile: docker/xiv-craftsmanship-db/Dockerfile
+    image: ghcr.io/hazuki3417/xiv-craftsmanship-db:${DB_TAG:-develop}
+    pull_policy: always
     environment:
       POSTGRES_USER: example
       POSTGRES_PASSWORD: example

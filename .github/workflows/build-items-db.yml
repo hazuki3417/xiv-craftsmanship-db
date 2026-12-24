@@ -83,7 +83,7 @@ jobs:
 
       - name: Run scraping script
         run: |
-          docker compose -f compose.tasks.yaml run --rm scraping /app/dist/scraping/items/main.js ${{ matrix.type }} ${{ env.PATCH }} > ${{ matrix.output }}
+          docker compose -f compose.tasks.yaml --profile scraping run --rm scraping /app/dist/scraping/items/main.js ${{ matrix.type }} ${{ env.PATCH }} > ${{ matrix.output }}
 
 
       - name: Upload scraping artifact
@@ -128,7 +128,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Start Postgres and wait for initialization
-        run: docker compose -f compose.tasks.yaml up -d --wait --wait-timeout 720 xiv-craftsmanship-db
+        run: docker compose -f compose.tasks.yaml --profile database up -d --wait --wait-timeout 720 xiv-craftsmanship-db
 
       - name: Pull scraping image
         run: |
@@ -144,7 +144,7 @@ jobs:
           for file in app/datastore/items/*.ndjson; do
             echo "execute $(basename "$file")"
 
-            docker compose -f compose.tasks.yaml run --rm scraping \
+            docker compose -f compose.tasks.yaml --profile scraping run --rm scraping \
               /app/dist/batch/items/main.js \
               "/app/datastore/items/$(basename "$file")"
           done

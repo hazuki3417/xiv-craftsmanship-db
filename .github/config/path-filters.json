@@ -18,7 +18,8 @@
       "^data/",
       "^tests/",
       "^docker/xiv-craftsmanship-db/",
-      "^compose\\.yaml$"
+      "^compose\\.yaml$",
+      "^compose\\.override\\.yaml$"
     ],
     "exclude": [
       "\\.mdx?$"
