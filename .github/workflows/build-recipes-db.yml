@@ -83,11 +83,11 @@ jobs:
 
       - name: Pull scraping image
         run: |
-          docker compose pull scraping
+          docker compose -f compose.tasks.yaml --profile scraping pull scraping
 
       - name: Run scraping script
         run: |
-          docker compose run --rm scraping /app/dist/scraping/recipes/main.js ${{ matrix.job }} ${{ env.PATCH }} > ${{ matrix.output }}
+          docker compose -f compose.tasks.yaml run --rm scraping /app/dist/scraping/recipes/main.js ${{ matrix.job }} ${{ env.PATCH }} > ${{ matrix.output }}
 
 
       - name: Upload scraping artifact
@@ -131,21 +131,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Start Postgres
-        run: |
-          docker compose up -d xiv-craftsmanship-db
-
-      - name: Wait for Postgres
-        run: |
-          until docker compose exec -T xiv-craftsmanship-db pg_isready; do
-            sleep 180
-          done
-
-        # TODO: seeder実行完了を表現するテーブルを追加しそのテーブルに対してクエリーを発行して終了を検知するように変更する
+      - name: Start Postgres and wait for initialization
+        run: docker compose -f compose.tasks.yaml up -d --wait --wait-timeout 720 xiv-craftsmanship-db
 
       - name: Pull scraping image
         run: |
-          docker compose pull scraping
+          docker compose -f compose.tasks.yaml --profile scraping pull scraping
 
       - name: Insert recipes (serial)
         run: |
@@ -162,7 +153,7 @@ jobs:
 
             echo "execute $filename (job=$job)"
 
-            docker compose run --rm scraping \
+            docker compose -f compose.tasks.yaml run --rm scraping \
               /app/dist/batch/recipes/main.js \
               "/app/datastore/recipes/$filename" \
               "$job"
@@ -175,7 +166,7 @@ jobs:
         run: |
           mkdir -p data/initialize/seeder
 
-          docker compose exec -T xiv-craftsmanship-db \
+          docker compose -f compose.tasks.yaml --profile database exec -T xiv-craftsmanship-db \
             pg_dump \
               -U example \
               -d example \
@@ -192,7 +183,7 @@ jobs:
         run: |
           mkdir -p data/initialize/seeder
 
-          docker compose exec -T xiv-craftsmanship-db \
+          docker compose -f compose.tasks.yaml --profile database exec -T xiv-craftsmanship-db \
             pg_dump \
               -U example \
               -d example \

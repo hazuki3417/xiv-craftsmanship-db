@@ -1,4 +1,4 @@
-# Local source build; the default docker-compose.yml is used for dataset generation.
+# Local development: build and run the database from the current checkout.
 name: xiv-craftsmanship-db-local
 services:
   xiv-craftsmanship-db:

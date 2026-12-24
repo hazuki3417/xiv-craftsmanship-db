@@ -3,7 +3,7 @@
     "^\\.github/(workflows/|actions/|config/|scripts/|dependabot\\.yml$)",
     "^scripts/ci/",
     "^\\.dockerignore$",
-    "^docker-compose\\.yml$"
+    "^compose\\.tasks\\.yaml$"
   ],
   "ignored": [
     "^README\\.md$",
@@ -18,7 +18,7 @@
       "^data/",
       "^tests/",
       "^docker/xiv-craftsmanship-db/",
-      "^compose\\.local\\.yaml$"
+      "^compose\\.yaml$"
     ],
     "exclude": [
       "\\.mdx?$"

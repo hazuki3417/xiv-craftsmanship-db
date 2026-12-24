@@ -5,11 +5,11 @@
 
 ## ローカル開発環境
 
-`compose.local.yaml` は、現在のチェックアウトのDockerfile・スキーマ・seedからDBをビルドして動作確認するための設定です。ローカルビルドのタグは `xiv-craftsmanship-db:local` とし、GHCRからpullしません。
+`compose.yaml` は、現在のチェックアウトのDockerfile・スキーマ・seedからDBをビルドして動作確認するための設定です。ローカルビルドのタグは `xiv-craftsmanship-db:local` とし、GHCRからpullしません。
 
 ```sh
-docker compose -f compose.local.yaml build xiv-craftsmanship-db
-docker compose -f compose.local.yaml up -d --wait --wait-timeout 720
+docker compose build xiv-craftsmanship-db
+docker compose up -d --wait --wait-timeout 720
 ```
 
 初期化完了後、ホストの `127.0.0.1:5432` にユーザー・パスワード・DB名をすべて `example` として接続できます。API側で同じポートのDBを起動している場合は先に停止してください。
@@ -19,11 +19,9 @@ API・Webと組み合わせる場合はDBを起動せず、ビルドしたイメ
 スキーマやseedを変更した場合は、必要なデータを退避してから次を実行し、イメージを再ビルドして起動し直します。この操作ではローカルDBのデータが削除されます。
 
 ```sh
-docker compose -f compose.local.yaml down -v
-docker compose -f compose.local.yaml up -d --build --wait --wait-timeout 720
+docker compose down -v
+docker compose up -d --build --wait --wait-timeout 720
 ```
-
-既存の `docker-compose.yml` はデータ生成ワークフローと手動のscraping用です。従来どおりGHCRのDB・scrapingイメージの `latest` を使用し、ローカルビルドの動作確認とは分けます。データ生成Actionsの参照イメージと実行方法は変更しません。3層結合テストではWeb側の専用Composeで公開済みタグを指定します。
 
 ### スキーマ構成のみexport
 
@@ -32,7 +30,7 @@ docker compose -f compose.local.yaml up -d --build --wait --wait-timeout 720
 
 ローカルDBを起動してから実行してください。
 ```sh
-docker compose -f compose.local.yaml exec -T xiv-craftsmanship-db pg_dump -U example -d example --schema-only > data/initialize/schema.sql
+docker compose exec -T xiv-craftsmanship-db pg_dump -U example -d example --schema-only > data/initialize/schema.sql
 ```
 
 **補足**
@@ -44,8 +42,37 @@ docker compose -f compose.local.yaml exec -T xiv-craftsmanship-db pg_dump -U exa
 データセットは行数が多くなることが想定されるため、テーブル単位で出力します。
 
 ```sh
-docker compose -f compose.local.yaml exec -T xiv-craftsmanship-db pg_dump -U example -d example -t {table-name} --data-only --column-inserts --inserts > {table-name}.sql
+docker compose exec -T xiv-craftsmanship-db pg_dump -U example -d example -t {table-name} --data-only --column-inserts --inserts > {table-name}.sql
 ```
+
+## タスク実行環境
+
+`compose.tasks.yaml` はGitHub Actionsや手動コマンドから一時的な処理を実行するための設定です。現在は従来どおりGHCRのDB・scrapingイメージの `latest` を使用します。ローカル開発用の `compose.yaml` とはComposeプロジェクトを分けます。
+
+| サービス | プロファイル | 用途 |
+| --- | --- | --- |
+| `xiv-craftsmanship-db` | `database` | データの取込・ダンプに使用するDB |
+| `scraping` | `scraping` | データ収集・取込バッチの実行 |
+
+すべてのサービスにプロファイルがあるため、タスク用Composeはプロファイルやサービスを指定せずに `up` を実行しても起動されません。サービス名を指定すると、そのサービスのプロファイルが有効になります。
+
+収集処理を単独で実行するときはDBを起動せず、処理終了後にコンテナを削除します。
+
+```sh
+docker compose -f compose.tasks.yaml --profile scraping pull scraping
+docker compose -f compose.tasks.yaml run --rm scraping /app/dist/scraping/items/main.js materials 7.1
+```
+
+DBへの取込・ダンプを実行するときは、必要な期間だけDBを起動します。初期化はTCP Healthcheckで確認されます。DBはホストにポートを公開せず、自動再起動も設定しません。同じComposeプロジェクト内の取込バッチからサービス名で接続します。
+
+```sh
+docker compose -f compose.tasks.yaml up -d --wait --wait-timeout 720 xiv-craftsmanship-db
+docker compose -f compose.tasks.yaml --profile database exec -T xiv-craftsmanship-db pg_isready -h 127.0.0.1 -U example -d example
+```
+
+手動で起動したタスク用環境は、必要なデータを出力してから `docker compose -f compose.tasks.yaml --profile '*' down -v` で削除します。このコマンドはタスク用DBのデータを削除します。GitHub Actionsではジョブ終了時に実行環境が破棄されるため、個別の削除処理は追加しません。
+
+3層結合テストではWeb側の専用Composeで公開済みタグを指定します。
 
 ## 分類属性と最終処理
 
