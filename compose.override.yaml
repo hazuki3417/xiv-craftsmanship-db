@@ -1,0 +1,8 @@
+# Automatically applied for local development.
+services:
+  xiv-craftsmanship-db:
+    image: xiv-craftsmanship-db:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: docker/xiv-craftsmanship-db/Dockerfile
