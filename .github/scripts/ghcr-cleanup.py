@@ -74,6 +74,7 @@ def manifest_graph(digests, inspect):
     pending = set(digests)
     visited = set()
     blockers = []
+    references = defaultdict(list)
     while pending:
         digest = min(pending)
         pending.remove(digest)
@@ -94,6 +95,13 @@ def manifest_graph(digests, inspect):
                     if not DIGEST.fullmatch(child):
                         raise ValueError("Invalid child digest")
                     edges[digest].add(child)
+                    references[child].append({
+                        "source_digest": digest,
+                        "relationship": "index-child",
+                        "media_type": descriptor.get("mediaType"),
+                        "platform": descriptor.get("platform"),
+                        "reference_type": descriptor.get("annotations", {}).get("vnd.docker.reference.type"),
+                    })
                     pending.add(child)
             if "subject" in manifest:
                 subject = manifest["subject"]["digest"]
@@ -102,11 +110,18 @@ def manifest_graph(digests, inspect):
                 # Keep an artifact whenever its subject is kept, and vice versa.
                 edges[digest].add(subject)
                 edges[subject].add(digest)
+                references[subject].append({
+                    "source_digest": digest,
+                    "relationship": "subject",
+                    "media_type": manifest["subject"].get("mediaType"),
+                })
                 pending.add(subject)
         except (ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
             # A partial graph must never authorize deletion. Continue collecting
             # diagnostics for the inventory report, not deletion candidates.
             blockers.append({"digest": digest, "error": str(exc)})
+    for blocker in blockers:
+        blocker["references"] = references[blocker["digest"]]
     return edges, blockers
 
 
@@ -160,6 +175,15 @@ def classify(entries, releases, inspect, now, keep_days=30, keep_latest=5):
         }
         for v in sorted(versions, key=lambda v: (v["created"], v["id"]), reverse=True)
     ]
+    by_digest = {row["digest"]: row for row in rows}
+    for blocker in blockers:
+        blocker["release_digest"] = blocker["digest"] in releases
+        blocker["reachable_from_retained"] = blocker["digest"] in visited
+        for reference in blocker["references"]:
+            source = reference["source_digest"]
+            row = by_digest.get(source)
+            reference["source_tags"] = row["tags"] if row else []
+            reference["source_retained"] = source in visited
     if blockers:
         for row in rows:
             if row["decision"] == "candidate":
@@ -199,6 +223,14 @@ def print_summary(package, report):
         version_ids = {row["digest"]: row["id"] for row in results}
         for error in report["manifest_errors"]:
             lines.append(f"| `{error['digest']}` | {version_ids.get(error['digest'], '(not listed)')} |")
+        lines.extend(["", "### Unresolved manifest references", "", "| Missing digest | Source digest | Source tags | Retained source | Relationship | Platform | Reference type |", "| --- | --- | --- | --- | --- | --- | --- |"])
+        for error in report["manifest_errors"]:
+            for ref in error["references"]:
+                platform = ref.get("platform") or {}
+                platform_name = "/".join(str(platform.get(k, "")) for k in ("os", "architecture")).strip("/")
+                lines.append(f"| `{error['digest']}` | `{ref['source_digest']}` | {', '.join(ref['source_tags']) or '(none)'} | {ref['source_retained']} | {ref['relationship']} | {platform_name or '-'} | {ref.get('reference_type') or '-'} |")
+            if error["release_digest"]:
+                lines.append(f"| `{error['digest']}` | (GitHub Release) | - | True | release | - | - |")
     summary = "\n".join(lines) + "\n"
     print(summary)
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):
