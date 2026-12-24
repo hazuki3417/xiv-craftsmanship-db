@@ -17,7 +17,8 @@
       "^app/(src/|package(-lock)?\\.json$|tsconfig\\.json$)",
       "^data/",
       "^tests/",
-      "^docker/xiv-craftsmanship-db/"
+      "^docker/xiv-craftsmanship-db/",
+      "^compose\\.local\\.yaml$"
     ],
     "exclude": [
       "\\.mdx?$"

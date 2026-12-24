@@ -3,19 +3,36 @@
 
 コンテナ運用のためコンテナを削除したらテーブルやデータはすべて削除されます。ボリュームを永続化をする方法もありますが、マイグレーションが必要になる可能性が高いためやりません。構築しているサービスはクライアントからのデータインプットがなく、データセットを構築し、そのデータを利用したサービスを提供するシステムです。そのため手間をかけてマイグレーションをする必要性がありません。
 
+## ローカル開発環境
+
+`compose.local.yaml` は、現在のチェックアウトのDockerfile・スキーマ・seedからDBをビルドして動作確認するための設定です。ローカルビルドのタグは `xiv-craftsmanship-db:local` とし、GHCRからpullしません。
+
+```sh
+docker compose -f compose.local.yaml build xiv-craftsmanship-db
+docker compose -f compose.local.yaml up -d --wait --wait-timeout 720
+```
+
+初期化完了後、ホストの `127.0.0.1:5432` にユーザー・パスワード・DB名をすべて `example` として接続できます。API側で同じポートのDBを起動している場合は先に停止してください。
+
+API・Webと組み合わせる場合はDBを起動せず、ビルドしたイメージをAPI側のローカルDB用Compose設定で使用します。[API側のローカル開発手順](https://github.com/hazuki3417/xiv-craftsmanship-api/blob/develop/docs/local-development.md)を参照してください。
+
+スキーマやseedを変更した場合は、必要なデータを退避してから次を実行し、イメージを再ビルドして起動し直します。この操作ではローカルDBのデータが削除されます。
+
+```sh
+docker compose -f compose.local.yaml down -v
+docker compose -f compose.local.yaml up -d --build --wait --wait-timeout 720
+```
+
+既存の `docker-compose.yml` はデータ生成ワークフローと手動のscraping用です。従来どおりGHCRのDB・scrapingイメージの `latest` を使用し、ローカルビルドの動作確認とは分けます。データ生成Actionsの参照イメージと実行方法は変更しません。3層結合テストではWeb側の専用Composeで公開済みタグを指定します。
+
 ### スキーマ構成のみexport
 
 基本的にDB Clientを利用してDB設計をします。設計した内容をコミットするためにスキーマ情報をファイル出力し、そのファイルをコミットするように運用します。
 
 
-起動していないとき
+ローカルDBを起動してから実行してください。
 ```sh
-docker compose run --rm xiv-craftsmanship-db pg_dump -U example -d example --schema-only > data/initialize/schema.sql
-```
-
-起動中のとき
-```sh
-docker compose exec xiv-craftsmanship-db pg_dump -U example -d example --schema-only > data/initialize/schema.sql
+docker compose -f compose.local.yaml exec -T xiv-craftsmanship-db pg_dump -U example -d example --schema-only > data/initialize/schema.sql
 ```
 
 **補足**
@@ -27,7 +44,7 @@ docker compose exec xiv-craftsmanship-db pg_dump -U example -d example --schema-
 データセットは行数が多くなることが想定されるため、テーブル単位で出力します。
 
 ```sh
-docker compose run --rm xiv-craftsmanship-db pg_dump -U example -d example -t {table-name} --data-only --column-inserts --inserts > {table-name}.sql
+docker compose -f compose.local.yaml exec -T xiv-craftsmanship-db pg_dump -U example -d example -t {table-name} --data-only --column-inserts --inserts > {table-name}.sql
 ```
 
 ## 分類属性と最終処理
