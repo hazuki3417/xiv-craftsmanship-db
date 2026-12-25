@@ -1,0 +1,24 @@
+# Task environment: select a service or profile explicitly.
+name: xiv-craftsmanship-db-tasks
+services:
+  xiv-craftsmanship-db:
+    image: ghcr.io/hazuki3417/xiv-craftsmanship-db:latest
+    profiles: ["database"]
+    environment:
+      POSTGRES_USER: example
+      POSTGRES_PASSWORD: example
+      POSTGRES_DB: example
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "example", "-d", "example"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+  scraping:
+    image: ghcr.io/hazuki3417/xiv-craftsmanship-scraping:latest
+    profiles: ["scraping"]
+    init: true
+    tty: false
+    user: root
+    volumes:
+      - ./app/datastore:/app/datastore

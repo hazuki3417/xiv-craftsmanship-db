@@ -1,0 +1,41 @@
+name: CI / Scraping Validation
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build scraping image without publishing
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/xiv-craftsmanship-scraping/Dockerfile
+          platforms: linux/amd64
+          tags: craftsmanship-scraping-test
+          push: false
+          load: true
+          cache-from: type=gha,scope=scraping
+          cache-to: type=gha,mode=max,scope=scraping
+      - name: Verify compiled entrypoints and runtime imports
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --user root --entrypoint sh craftsmanship-scraping-test -ec '
+            node --version
+            test -f /app/dist/batch/items/main.js
+            test -f /app/dist/batch/recipes/main.js
+            test -f /app/dist/scraping/items/main.js
+            test -f /app/dist/scraping/recipes/main.js
+            node --input-type=module -e "await import(\"puppeteer-core\"); await import(\"pg\")"
+          '
+          test "$(docker image inspect craftsmanship-scraping-test --format '{{.Os}}/{{.Architecture}}')" = linux/amd64

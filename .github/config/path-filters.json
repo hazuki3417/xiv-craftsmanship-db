@@ -1,0 +1,44 @@
+{
+  "all": [
+    "^\\.github/(workflows/|actions/|config/|scripts/|dependabot\\.yml$)",
+    "^scripts/ci/",
+    "^\\.dockerignore$",
+    "^compose\\.tasks\\.yaml$"
+  ],
+  "ignored": [
+    "^README\\.md$",
+    "^docs/.*\\.mdx?$",
+    "^docker/.*\\.mdx?$",
+    "^app/.*\\.mdx?$",
+    "^tests/.*\\.mdx?$"
+  ],
+  "db-validation": {
+    "include": [
+      "^app/(src/|package(-lock)?\\.json$|tsconfig\\.json$)",
+      "^data/",
+      "^tests/",
+      "^docker/xiv-craftsmanship-db/",
+      "^compose\\.yaml$",
+      "^compose\\.override\\.yaml$"
+    ],
+    "exclude": [
+      "\\.mdx?$"
+    ]
+  },
+  "scraping-validation": {
+    "include": [
+      "^app/(src/|package(-lock)?\\.json$|tsconfig\\.json$)",
+      "^docker/xiv-craftsmanship-scraping/"
+    ],
+    "exclude": [
+      "\\.mdx?$"
+    ]
+  },
+  "release-workflow-validation": {
+    "include": [
+      "^\\.github/",
+      "^scripts/ci/"
+    ],
+    "exclude": []
+  }
+}
