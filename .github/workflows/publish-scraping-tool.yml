@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ghcr-mutation
+  cancel-in-progress: false
+
 jobs:
   validation:
     if: github.ref == 'refs/heads/main'
