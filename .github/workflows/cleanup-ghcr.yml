@@ -45,6 +45,47 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - name: Verify pull of the known broken image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          set -euo pipefail
+          case "$PACKAGE" in
+            xiv-craftsmanship-db)
+              version_id=1711991208
+              tag=8816c515a7aa2894e148ed62a8fc4cea1d2e94cb
+              digest=sha256:26bf45db363c76b23c0cf29c869ad820885e3413fba74fb0c8f76e8971b2b486
+              missing=sha256:b2ce4179ce256fece5c71e85bca88e40244b0ad5ea9b0086bb2924c1d0fa65cd
+              ;;
+            xiv-craftsmanship-scraping)
+              version_id=623070151
+              tag=18c17b2f9de15d5ec7e12b38bd837a322bba0d79
+              digest=sha256:f1eae31c1ad2e7f15f53d7cfaa31c0d00e07551cbd8565269c74172573d8342d
+              missing=sha256:e07d23025ab370820483916c144b1e7356bd3de4e0b6ff4babc195642f5e9cad
+              ;;
+            *) exit 1 ;;
+          esac
+          image="ghcr.io/hazuki3417/$PACKAGE"
+          gh api "/users/hazuki3417/packages/container/$PACKAGE/versions/$version_id" |
+            jq -e --arg digest "$digest" --arg tag "$tag" '.name == $digest and .metadata.container.tags == [$tag]' >/dev/null
+          docker buildx imagetools inspect --raw "$image:$tag" |
+            jq -e --arg missing "$missing" '.manifests | any(.digest == $missing and .platform.os == "linux" and .platform.architecture == "amd64")' >/dev/null
+          echo "Verified SHA-only version $version_id ($digest)"
+          set +e
+          timeout 120 docker pull --platform linux/amd64 "$image:$tag" >pull-result.txt 2>&1
+          rc=$?
+          set -e
+          cat pull-result.txt
+          if [[ "$rc" -eq 0 ]]; then
+            echo "::error::Pull succeeded: do not delete this version."
+            exit 1
+          fi
+          if [[ "$rc" -eq 124 ]] || ! grep -Eqi 'manifest unknown|manifest.*not found|not found.*sha256|sha256:.*not found|manifest does not exist' pull-result.txt; then
+            echo "::error::Pull failed for an unconfirmed reason: do not delete."
+            exit 1
+          fi
+          echo "Confirmed pull failure due to missing manifest"
       - name: List cleanup candidates
         env:
           GH_TOKEN: ${{ github.token }}
