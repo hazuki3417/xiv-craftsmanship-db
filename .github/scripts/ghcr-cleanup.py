@@ -288,11 +288,24 @@ def delete_approved(scan, delete, approved, record):
     return final
 
 
+def automatic_ids(report):
+    if report["scan_status"] != "complete":
+        raise ValueError("Incomplete manifest scan")
+    ids = [r["id"] for r in report["versions"] if r["decision"] == "candidate"]
+    if not ids:
+        return []
+    # Validate the full graph before limiting the batch; a prefix is safe.
+    return deletion_order(report, ids)[:100]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", help="GHCR container package name")
     parser.add_argument("--delete-ids", help="Explicit comma-separated approved version IDs")
+    parser.add_argument("--delete-all", action="store_true", help="Delete current policy candidates")
     args = parser.parse_args()
+    if args.delete_all and args.delete_ids is not None:
+        raise ValueError("Choose one deletion mode")
     repo = os.environ["GITHUB_REPOSITORY"]
     owner = repo.split("/")[0]
     package = args.package
@@ -309,12 +322,15 @@ def main():
         releases = release_digests(github_pages(f"/repos/{repo}/releases?per_page=100"), image)
         return classify(entries, releases, inspect, datetime.now(timezone.utc))
 
-    if args.delete_ids is not None:
-        if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or os.environ.get("GITHUB_REF") != "refs/heads/main":
-            raise ValueError("Deletion requires manual dispatch on main")
-        if not re.fullmatch(r"[1-9][0-9]*(,[1-9][0-9]*)*", args.delete_ids):
-            raise ValueError("Invalid approved IDs")
-        approved = list(map(int, args.delete_ids.split(",")))
+    if args.delete_ids is not None or args.delete_all:
+        if os.environ.get("GITHUB_EVENT_NAME") not in {"workflow_dispatch", "schedule"} or os.environ.get("GITHUB_REF") != "refs/heads/develop":
+            raise ValueError("Deletion requires develop and manual or scheduled execution")
+        if args.delete_all:
+            approved = automatic_ids(scan())
+        else:
+            if not re.fullmatch(r"[1-9][0-9]*(,[1-9][0-9]*)*", args.delete_ids):
+                raise ValueError("Invalid approved IDs")
+            approved = list(map(int, args.delete_ids.split(",")))
         if len(approved) != len(set(approved)) or len(approved) > 100:
             raise ValueError("Duplicate IDs or more than 100 approved IDs")
         journal = []
@@ -327,8 +343,13 @@ def main():
             if path := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with open(path, "a", encoding="utf-8") as f:
                     f.write(line + "\\n\\n")
-        results = delete_approved(scan, lambda v: subprocess.check_call(["gh", "api", "--method", "DELETE", f"{endpoint}/{v}"]), approved, record)
-        print_summary(package, results, deleted=True)
+        if approved:
+            results = delete_approved(scan, lambda v: subprocess.check_call(["gh", "api", "--method", "DELETE", f"{endpoint}/{v}"]), approved, record)
+        else:
+            results = scan()
+            if results["scan_status"] != "complete":
+                raise ValueError("Incomplete manifest scan")
+        print_summary(package, results, deleted=bool(approved))
     else:
         results = scan()
         print_summary(package, results)

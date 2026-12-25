@@ -154,6 +154,19 @@ class CleanupTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             cleanup.delete_approved(lambda: next(scans), lambda _: self.fail("deleted"), [1], lambda *_: None)
 
+    def test_automatic_ids(self):
+        report = cleanup.classify([version(1), version(2), version(3, tags=["latest"])],
+            set(), {digest(1): index(2), digest(2): MANIFEST, digest(3): MANIFEST}.__getitem__, NOW)
+        self.assertEqual(cleanup.automatic_ids(report), [1, 2])
+        report["scan_status"] = "blocked"
+        with self.assertRaises(ValueError):
+            cleanup.automatic_ids(report)
+
+    def test_automatic_empty_and_batch_limit(self):
+        self.assertEqual(cleanup.automatic_ids(cleanup.classify([], set(), lambda _: MANIFEST, NOW)), [])
+        report = cleanup.classify([version(n) for n in range(1, 103)], set(), lambda _: MANIFEST, NOW)
+        self.assertEqual(len(cleanup.automatic_ids(report)), 100)
+
     def test_release_digest_extraction(self):
         image = "ghcr.io/owner/package"
         releases = [
