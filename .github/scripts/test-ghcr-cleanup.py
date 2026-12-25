@@ -94,6 +94,31 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual(report["scan_status"], "blocked")
         self.assertEqual({r["decision"] for r in report["versions"]}, {"keep", "blocked"})
         self.assertEqual(report["manifest_errors"][0]["digest"], digest(2))
+        error = report["manifest_errors"][0]
+        self.assertTrue(error["reachable_from_retained"])
+        self.assertEqual(error["references"][0]["source_digest"], digest(1))
+        self.assertEqual(error["references"][0]["source_tags"], ["latest"])
+        self.assertTrue(error["references"][0]["source_retained"])
+
+    def test_missing_attestation_reports_descriptor(self):
+        manifest = index(2)
+        manifest["manifests"][0].update({
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "platform": {"os": "unknown", "architecture": "unknown"},
+            "annotations": {"vnd.docker.reference.type": "attestation-manifest"},
+        })
+        report = cleanup.classify(
+            [version(1)],
+            set(),
+            {digest(1): manifest}.__getitem__,
+            NOW,
+        )
+        error = report["manifest_errors"][0]
+        self.assertFalse(error["reachable_from_retained"])
+        self.assertFalse(error["references"][0]["source_retained"])
+        self.assertEqual(error["references"][0]["reference_type"], "attestation-manifest")
+        self.assertEqual(error["references"][0]["platform"], {"os": "unknown", "architecture": "unknown"})
+        self.assertEqual(report["versions"][0]["decision"], "blocked")
 
     def test_release_digest_extraction(self):
         image = "ghcr.io/owner/package"

@@ -16,7 +16,7 @@ GHCRに登録されたバージョン単位で保持・削除候補を判定し�
 
 Actionsの `Maintenance / GHCR Cleanup Dry Run` を実行します。ワークフローファイルがデフォルトブランチに存在しない間は、対象ファイルを変更する同じリポジトリ内のdevelop向けPRでDry Runが実行されます。
 
-Job Summaryには調査の状態（complete / blocked）、件数、保持・削除候補の理由、削除候補の一覧が記録されます。Dry Runの成功は削除可能であることを意味しません。判定できない場合はJob Summaryに未取得のダイジェストが記録されます。全バージョンの判定と調査エラーは7日間保持されるJSON artifactから確認できます。
+Job Summaryには調査の状態（complete / blocked）、件数、保持・削除候補の理由、削除候補の一覧が記録されます。Dry Runの成功は削除可能であることを意味しません。判定できない場合はJob Summaryに未取得のダイジェスト、参照元、タグ、保持対象から参照されているか、プラットフォーム、Attestationの種別が記録されます。全バージョンの判定と調査エラーは7日間保持されるJSON artifactから確認できます。
 
 認証にはリポジトリの `GITHUB_TOKEN` を使い、`contents: read` と `packages: read` のみを要求します。パッケージに対してリポジトリのActionsに読み取りアクセスが付与されている必要があります。
 
