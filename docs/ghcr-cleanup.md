@@ -21,3 +21,7 @@ Job Summaryには調査の状態（complete / blocked）、件数、保持・削
 認証にはリポジトリの `GITHUB_TOKEN` を使い、`contents: read` と `packages: read` のみを要求します。パッケージに対してリポジトリのActionsに読み取りアクセスが付与されている必要があります。
 
 削除と定期実行は候補を確認した後に別途追加します。
+
+## 手動削除（mainへの反映後）
+
+通常は dry-run を選択する。削除する場合は main で mode=delete、package、確認済みの version_ids（カンマ区切り、最大100件）を指定する。保持条件と参照関係を削除ごとに再確認し、参照元を先に削除する。未承認の参照元、循環参照、取得エラー、メタデータ変更、APIエラーがあれば中止する。削除済みIDと試行IDはJSONとJob Summaryに記録される。失敗時はDry Runを再実行し、残ったIDを確認する。外部の固定参照がないこと、PackagesのActionsアクセスにAdmin権限があることを実行前に確認する。公開ワークフローと共通のghcr-mutationグループを使用する。GitHubのconcurrencyは待機中の実行を置き換える場合があるため、公開と削除を同時に依頼しない。mainとdevelopの公開ワークフローに変更が反映されるまでは削除しない。定期実行はまだ有効にしない。
