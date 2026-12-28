@@ -51,7 +51,6 @@ check tests/classification.sql '.["db-validation"] and (.["scraping-validation"]
 check docker/xiv-craftsmanship-db/Dockerfile '.["db-validation"] and (.["scraping-validation"]|not)'
 check docker/xiv-craftsmanship-scraping/Dockerfile '.["scraping-validation"] and (.["db-validation"]|not)'
 check .dockerignore "$all_checks"
-check .github/workflows/codeql.yml "$all_checks"
 check .github/workflows/quality-gate.yml "$all_checks"
 check .github/dependabot.yml "$all_checks"
 check scripts/ci/dependabot-policy.jq "$all_checks"
