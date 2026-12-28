@@ -116,7 +116,6 @@ Scraping はデータセット構築用の独立したツールであり、ア�
 | Database Validation | 取込バッチのコンパイル、DBイメージのビルド、seed初期化・分類検証 |
 | Scraping Validation | scrapingイメージのビルド、エントリポイント・実行時依存の確認（外部サイトへのアクセスなし） |
 | Release Workflow Validation | Actionsの構文、リリーススクリプト、CI判定の回帰テスト |
-| CodeQL | develop/main向けPR、push、定期実行 |
 | Dependabot Auto-merge Policy | develop向けの全PRで自動マージ条件を判定 |
 | GHCR Images | developでの手動公開 |
 | Build items db / Build recipes db | 作業ブランチでの手動データ生成・取込・ダンプ |
@@ -128,7 +127,7 @@ developのPR必須ルールを有効にするため、データ生成ワーク�
 
 1. developからデータ更新用の作業ブランチを作成する。
 2. Actionsで `Build items db` と必要に応じて `Build recipes db` をその作業ブランチに対して手動実行する。同じブランチに書き込むため順番に実行する。
-3. ダンプのコミットが作業ブランチにpushされた後、develop向けのPRを作成する。Quality GateとCodeQLの成功を確認し、手動でマージする。
+3. ダンプのコミットが作業ブランチにpushされた後、develop向けのPRを作成する。Quality Gateの成功を確認し、手動でマージする。
 
 ## PRのCI発火条件
 
@@ -165,7 +164,6 @@ npmは平日（月〜金）の10:00に更新を確認する。GitHub Actionsは�
 1. Settings > General > Pull Requests で **Allow auto-merge** を有効にする。
 2. Settings > Rules > Rulesets の `default` で Require a pull request before merging（承認数0、merge commit可）と Require status checks to pass を有効にし、Require branches to be up to date before merging を有効にする。GitHub Actionsをチェックのソースに指定し、以下の3チェックを必須にする。
    - `Quality Gate Result`
-   - `Analyze JavaScript/TypeScript`
    - `Dependabot Auto-merge Policy`
 3. Settings > Secrets and variables > Actions > Variables で repository variable `DEPENDABOT_AUTO_MERGE_ENABLED` を `true` にする。既存のPRはDependabotの再作成・更新等で判定を再実行する。
 
