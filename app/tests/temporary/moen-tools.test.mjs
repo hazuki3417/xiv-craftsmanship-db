@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { resolveChromePath } from "../../dist/temporary/moen-tools/browser-path.js";
 import {
   JOBS,
   listUrl,
@@ -145,4 +149,30 @@ test("invalid dataset is rejected before the transaction", async () => {
   data.jobs.pop();
   await assert.rejects(importDataset(client, data, true));
   assert.equal(calls.length, 0);
+});
+
+test("resolves Chrome without assuming a fixed browser version", (t) => {
+  const cache = mkdtempSync(join(tmpdir(), "moen-chrome-"));
+  t.after(() => rmSync(cache, { recursive: true, force: true }));
+  const executable = join(cache, "chrome", "linux-999.0.0.0", "chrome-linux64", "chrome");
+  mkdirSync(dirname(executable), { recursive: true });
+  writeFileSync(executable, "", { mode: 0o755 });
+  assert.equal(resolveChromePath({ PUPPETEER_CACHE_DIR: cache }), executable);
+  assert.equal(resolveChromePath({ PUPPETEER_EXECUTABLE_PATH: executable }), executable);
+
+  const other = join(cache, "chrome", "linux-998.0.0.0", "chrome-linux64", "chrome");
+  mkdirSync(dirname(other), { recursive: true });
+  writeFileSync(other, "", { mode: 0o755 });
+  assert.throws(() => resolveChromePath({ PUPPETEER_CACHE_DIR: cache }), /found 2/);
+  assert.equal(
+    resolveChromePath({ PUPPETEER_CACHE_DIR: cache, PUPPETEER_EXECUTABLE_PATH: other }),
+    other,
+  );
+  assert.throws(
+    () => resolveChromePath({ PUPPETEER_EXECUTABLE_PATH: join(cache, "missing") }),
+    /Invalid PUPPETEER_EXECUTABLE_PATH/,
+  );
+  rmSync(executable);
+  rmSync(other);
+  assert.throws(() => resolveChromePath({ PUPPETEER_CACHE_DIR: cache }), /found 0/);
 });
