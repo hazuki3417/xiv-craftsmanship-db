@@ -40,24 +40,34 @@ Chromeがある場合は、実行ファイルを環境変数 `PUPPETEER_EXECUTAB
 
 ## 投入
 
-専用のローカルDBを、このブランチのスキーマとseedから初期化する。
-既存環境に接続せず、DBのポートもホストに公開しない。
+リポジトリのルートで通常の `docker compose up -d` を実行して起動した
+ローカルDBへ直接投入する。別のDBは構築せず、起動済みDBも再作成しない。
+
+`compose.moen-tools.import.yaml` により、投入用コンテナが既存の
+`xiv-craftsmanship-db_default` ネットワークへ接続される。
+既存のネットワークやDBがない場合はエラーになる。
+標準のComposeプロジェクト名を変更していないことを前提とする。
+
+DBが起動済みであることを確認する。
 
 ```sh
-docker compose -f compose.moen-tools.yaml up -d --wait --wait-timeout 720 xiv-craftsmanship-db
+docker compose ps xiv-craftsmanship-db
+docker compose exec -T xiv-craftsmanship-db pg_isready -U example -d example
 ```
+
+投入前に必要に応じて既存DBのデータを退避する。
 
 まずは投入予定件数を確認する。指定がない場合は全処理後にロールバックされる。
 
 ```sh
-docker compose -f compose.moen-tools.yaml run --rm -T scraping \
+docker compose -f compose.moen-tools.yaml -f compose.moen-tools.import.yaml run --rm -T scraping \
   /app/dist/temporary/moen-tools/import.js /app/datastore/recipes/moen-tools.json
 ```
 
 結果に問題がなければ、`--apply` を指定する。
 
 ```sh
-docker compose -f compose.moen-tools.yaml run --rm -T scraping \
+docker compose -f compose.moen-tools.yaml -f compose.moen-tools.import.yaml run --rm -T scraping \
   /app/dist/temporary/moen-tools/import.js /app/datastore/recipes/moen-tools.json --apply
 ```
 
@@ -69,24 +79,21 @@ docker compose -f compose.moen-tools.yaml run --rm -T scraping \
 
 ## ダンプ（必要な場合）
 
-投入結果はコンテナ内に保持される。DBを削除する前に、必要に応じてダンプを出力する。
+投入結果は通常のローカルDBに保持される。DBを削除・再作成する前に、必要に応じてダンプを出力する。
 既存のseedは上書きせず、Gitの管理対象外のディレクトリに出力する。
 収集データやダンプをこのブランチにコミットする手順は含めない。
 
 ```sh
-docker compose -f compose.moen-tools.yaml exec -T xiv-craftsmanship-db \
+docker compose exec -T xiv-craftsmanship-db \
   pg_dump -U example -d example --data-only --table=recipes --column-inserts --inserts \
   > app/datastore/recipes/moen-tools.recipes.sql
-docker compose -f compose.moen-tools.yaml exec -T xiv-craftsmanship-db \
+docker compose exec -T xiv-craftsmanship-db \
   pg_dump -U example -d example --data-only --table=item_tree --column-inserts --inserts \
   > app/datastore/recipes/moen-tools.item_tree.sql
 ```
 
-保存したデータの確認後、専用DBを削除できる（コンテナ内のデータは削除される）。
-
-```sh
-docker compose -f compose.moen-tools.yaml down -v
-```
+取込用コンテナは `--rm` により削除される。ローカルDBは停止・削除しない。
+DBを再作成すると投入結果が失われるため、必要なデータを保存してから再作成する。
 
 ## オフラインテスト
 
