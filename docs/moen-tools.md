@@ -48,11 +48,26 @@ Chromeがある場合は、実行ファイルを環境変数 `PUPPETEER_EXECUTAB
 既存のネットワークやDBがない場合はエラーになる。
 標準のComposeプロジェクト名を変更していないことを前提とする。
 
-DBが起動済みであることを確認する。
+DBが起動済みであることを確認する。コンテナが起動していても、seedの初期化中は
+TCP接続できない場合があるため、`pg_isready` には `-h 127.0.0.1` を指定する。
 
 ```sh
 docker compose ps xiv-craftsmanship-db
-docker compose exec -T xiv-craftsmanship-db pg_isready -U example -d example
+docker compose exec -T xiv-craftsmanship-db pg_isready -h 127.0.0.1 -p 5432 -U example -d example
+```
+
+続いて、投入用コンテナから実際のDB接続を確認する。データの変更は行わない。
+
+```sh
+docker compose -f compose.moen-tools.yaml -f compose.moen-tools.import.yaml run --rm -T --entrypoint node scraping \
+  --input-type=module -e 'import { postgresql } from "/app/dist/utils/db.js"; try { console.log((await postgresql.query("SELECT current_database(), inet_server_addr(), inet_server_port()")).rows); } finally { await postgresql.end(); }'
+```
+
+TCP接続を拒否された場合はDBの起動状況を確認する。初期化が完了していない場合は待つ。
+DBを削除したり再作成したりしない。
+
+```sh
+docker compose logs --tail=80 xiv-craftsmanship-db
 ```
 
 投入前に必要に応じて既存DBのデータを退避する。
