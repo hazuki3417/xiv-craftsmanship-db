@@ -1,19 +1,6 @@
-# モーエンツールの一時的なデータ更新用。既存のCompose環境とは分離する。
+# モーエンツールの一時的なデータ収集・投入用。DBは起動しない。
 name: xiv-craftsmanship-db-moen-tools
 services:
-  xiv-craftsmanship-db:
-    build:
-      context: .
-      dockerfile: docker/xiv-craftsmanship-db/Dockerfile
-    environment:
-      POSTGRES_USER: example
-      POSTGRES_PASSWORD: example
-      POSTGRES_DB: example
-    healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "example", "-d", "example"]
-      interval: 5s
-      timeout: 5s
-      retries: 120
   scraping:
     build:
       context: .
