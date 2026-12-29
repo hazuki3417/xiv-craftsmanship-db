@@ -1,0 +1,6 @@
+# 投入時だけ読み込み、docker compose up -d で起動済みのDBへ接続する。
+# 既存のネットワークがない場合はエラーにし、DBは新規作成しない。
+networks:
+  default:
+    name: xiv-craftsmanship-db_default
+    external: true
