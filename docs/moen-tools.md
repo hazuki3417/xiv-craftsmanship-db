@@ -23,12 +23,18 @@ https://jp.finalfantasyxiv.com/lodestone/playguide/db/recipe/?category2=6&catego
 
 ```sh
 docker compose -f compose.moen-tools.yaml build
+# 外部サイトにアクセスせずにChromeの起動を確認する。
+docker compose -f compose.moen-tools.yaml run --rm -T scraping \
+  /app/dist/temporary/moen-tools/scrape.js --check-browser
 mkdir -p app/datastore/recipes
 docker compose -f compose.moen-tools.yaml run --rm -T scraping \
   /app/dist/temporary/moen-tools/scrape.js \
   > app/datastore/recipes/moen-tools.json.tmp &&
 mv app/datastore/recipes/moen-tools.json.tmp app/datastore/recipes/moen-tools.json
 ```
+
+Chromeはコンテナ内のPuppeteerキャッシュから取得される。キャッシュ内に複数の
+Chromeがある場合は、実行ファイルを環境変数 `PUPPETEER_EXECUTABLE_PATH` で指定する。
 
 収集が正常終了した場合のみ、次の手順へ進む。
 
