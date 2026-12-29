@@ -17,7 +17,7 @@ import {
  * @param page
  * @returns
  */
-const getTotalCount = async (page: Page): Promise<number> => {
+export const getTotalCount = async (page: Page): Promise<number> => {
   try {
     return await page.evaluate(async () => {
       const element = document.querySelector("div.db-filter__row span.total");
@@ -32,7 +32,7 @@ const getTotalCount = async (page: Page): Promise<number> => {
   }
 };
 
-const getRecipLinks = async (page: Page): Promise<string[]> => {
+export const getRecipLinks = async (page: Page): Promise<string[]> => {
   try {
     return await page.evaluate(async () => {
       const elements = document.querySelectorAll("#character > tbody > tr");
@@ -56,7 +56,7 @@ const getRecipLinks = async (page: Page): Promise<string[]> => {
   }
 };
 
-const getMaterials = async (page: Page): Promise<Material[]> => {
+export const getMaterials = async (page: Page): Promise<Material[]> => {
   try {
     return await page.evaluate(async () => {
       const elements = document.querySelectorAll(
@@ -87,7 +87,7 @@ const getMaterials = async (page: Page): Promise<Material[]> => {
   }
 };
 
-const getCrystals = async (page: Page): Promise<Crystal[]> => {
+export const getCrystals = async (page: Page): Promise<Crystal[]> => {
   try {
     return await page.evaluate(async () => {
       const elements = document.querySelectorAll(
@@ -118,7 +118,7 @@ const getCrystals = async (page: Page): Promise<Crystal[]> => {
   }
 };
 
-const getRecipe = async (page: Page): Promise<Recipe> => {
+export const getRecipe = async (page: Page): Promise<Recipe> => {
   try {
     return await page.evaluate(async () => {
       const recipe = document.querySelector(
@@ -229,3 +229,4 @@ export const engine = async (args: Args) => {
     await browser.close();
   }
 };
+
