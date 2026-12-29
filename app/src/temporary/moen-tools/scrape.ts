@@ -14,6 +14,7 @@ import {
   getTotalCount,
 } from "../../scraping/recipes/scraping.js";
 import { wait, stderr } from "../../utils/index.js";
+import { resolveChromePath } from "./browser-path.js";
 import {
   CATEGORY3,
   CATEGORY4,
@@ -84,10 +85,27 @@ async function collectJob(page: Page, job: Job): Promise<JobRecipes> {
 }
 
 async function main(): Promise<void> {
-  if (process.argv.length !== 2) throw new Error("Usage: node scrape.js");
-  const browser = await puppeteer.launch(PUPPETEER_LAUNCH_OPTION);
+  const args = process.argv.slice(2);
+  const checkBrowser = args.length === 1 && args[0] === "--check-browser";
+  if (args.length !== 0 && !checkBrowser) {
+    throw new Error("Usage: node scrape.js [--check-browser]");
+  }
+  const executablePath = resolveChromePath();
+  const browser = await puppeteer.launch({
+    ...PUPPETEER_LAUNCH_OPTION,
+    executablePath,
+  });
   try {
     const page = await browser.newPage();
+    if (checkBrowser) {
+      // 外部サイトへアクセスせずに起動とページの描画を確認する。
+      await page.setContent("<title>Chrome check</title>");
+      if ((await page.title()) !== "Chrome check") {
+        throw new Error("Chrome page check failed");
+      }
+      console.error(`Chrome check OK: ${await browser.version()} (${executablePath})`);
+      return;
+    }
     await page.setUserAgent(PUPPETEER_USER_AGENT);
     await page.setViewport(PUPPETEER_PAGE_VIEWPORT);
     const dataset: Dataset = { category3: CATEGORY3, category4: CATEGORY4, jobs: [] };
